@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ski Resort Analytics - Interactive Dashboards</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 40px;
+            font-size: 1.2em;
+        }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 30px;
+            margin-top: 40px;
+        }
+        .dashboard-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 15px;
+            padding: 30px;
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+        .dashboard-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+        }
+        .card-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .card-title {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .card-description {
+            color: #5a6c7d;
+            text-align: center;
+            line-height: 1.6;
+        }
+        .footer {
+            margin-top: 50px;
+            text-align: center;
+            color: #7f8c8d;
+            padding-top: 20px;
+            border-top: 2px solid #ecf0f1;
+        }
+        .btn-download {
+            display: inline-block;
+            margin: 30px auto;
+            padding: 15px 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 30px;
+            text-decoration: none;
+            font-weight: bold;
+            transition: transform 0.3s;
+            text-align: center;
+        }
+        .btn-download:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏔️ Ski Resort Analytics</h1>
+        <div class="subtitle">Interactive KPI Dashboards for 499 Global Resorts</div>
+        
+        <div class="dashboard-grid">
+            <a href="cvi_dashboard.html" class="dashboard-card">
+                <div class="card-icon">🌡️</div>
+                <div class="card-title">Climate Vulnerability Index</div>
+                <div class="card-description">
+                    Predicts which resorts face existential climate threats by 2040
+                </div>
+            </a>
+
+            <a href="tdq_dashboard.html" class="dashboard-card">
+                <div class="card-icon">⛰️</div>
+                <div class="card-title">Terrain Diversity Quotient</div>
+                <div class="card-description">
+                    Measures terrain balance using Shannon entropy for mixed-ability appeal
+                </div>
+            </a>
+
+            <a href="ssc_dashboard.html" class="dashboard-card">
+                <div class="card-icon">📅</div>
+                <div class="card-title">Seasonal Stability Coefficient</div>
+                <div class="card-description">
+                    Predicts revenue reliability from snow patterns and season length
+                </div>
+            </a>
+
+            <a href="ffcs_dashboard.html" class="dashboard-card">
+                <div class="card-icon">👨‍👩‍👧</div>
+                <div class="card-title">Family Friendliness Score</div>
+                <div class="card-description">
+                    Quantifies true family appeal beyond simple "child-friendly" flags
+                </div>
+            </a>
+
+            <a href="ers_dashboard.html" class="dashboard-card">
+                <div class="card-icon">🏔️</div>
+                <div class="card-title">Elevation Resilience Score</div>
+                <div class="card-description">
+                    Climate buffer analysis based on base elevation and glacier skiing
+                </div>
+            </a>
+
+            <a href="nepi_dashboard.html" class="dashboard-card">
+                <div class="card-icon">🌃</div>
+                <div class="card-title">Night Economy Potential</div>
+                <div class="card-description">
+                    Untapped revenue from urban proximity and after-work skiing
+                </div>
+            </a>
+        </div>
+
+        <div style="text-align: center;">
+            <a href="master_kpi_table.csv" class="btn-download" download>
+                📊 Download Complete Dataset (CSV)
+            </a>
+        </div>
+
+        <div class="footer">
+            <p><strong>Data Sources:</strong> 499 ski resorts + 820K snow observations (2022)</p>
+            <p><strong>Technology:</strong> D3.js + Plotly.js for interactive visualizations</p>
+            <p style="margin-top: 20px;">Click any dashboard to explore live data with filters and exports</p>
+        </div>
+    </div>
+</body>
+</html>
+```
+
+---
+
+### **Step 2: Fix Your Folder Structure**
+
+Your folder should look like this:
+```
+ski-resort-analytics/
+├── index.html                                    ← NEW (landing page)
+├── cvi_dashboard.html
+├── tdq_dashboard.html
+├── ssc_dashboard.html
+├── ffcs_dashboard.html
+├── ers_dashboard.html
+├── nepi_dashboard.html
+├── kpi1_cvi.csv
+├── kpi2_tdq.csv
+├── kpi5_seasonal_stability_coefficient.csv
+├── kpi8_family_friendliness_score.csv
+├── kpi11_elevation_resilience_score.csv
+├── kpi12_night_economy_potential.csv
+└── master_kpi_table.csv

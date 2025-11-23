@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Night Economy Potential Index (NEPI) - Dashboard</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #001f3f 0%, #005f73 100%);
+            color: #e6fbff;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: linear-gradient(180deg, #012a4a, #023e6b);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #bfe9ff;
+            margin-bottom: 6px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #cfeeff;
+            margin-bottom: 20px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+        }
+        
+        .control-group {
+            flex: 1;
+            min-width: 180px;
+        }
+        
+        label {
+            font-weight: 600;
+            color: #bfe9ff;
+            display: block;
+            margin-bottom: 6px;
+        }
+        
+        select,
+        input {
+            width: 100%;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.02);
+            color: #e6fbff;
+        }
+        
+        #chart {
+            min-height: 520px;
+            margin-top: 18px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-top: 14px;
+        }
+        
+        .stat-card {
+            background: rgba(0, 0, 0, 0.15);
+            padding: 14px;
+            border-radius: 8px;
+            text-align: center;
+            color: #e6fbff;
+        }
+        
+        .stat-value {
+            font-size: 1.6em;
+            font-weight: 700;
+            color: #ffd966;
+        }
+        
+        .stat-label {
+            color: #cfeeff;
+            margin-top: 6px;
+        }
+        
+        .btn-row {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 16px;
+        }
+        
+        button {
+            padding: 10px 18px;
+            border-radius: 20px;
+            border: none;
+            cursor: pointer;
+            font-weight: 700;
+            color: #012a4a;
+        }
+        
+        .btn-csv {
+            background: #ffd966;
+        }
+        
+        .btn-png {
+            background: #00e5ff;
+            color: #012a4a;
+        }
+        
+        .interpret {
+            background: rgba(255, 255, 255, 0.02);
+            padding: 16px;
+            border-radius: 8px;
+            margin-top: 18px;
+            border-left: 4px solid #ffd966;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🌃 Night Economy Potential Index (NEPI)</h1>
+        <div class="subtitle">Opportunity mapping for night skiing & urban proximity — <em>Only KPI12</em></div>
+        <div class="controls">
+            <div class="control-group"><label>Continent</label><select id="continent"><option value="all">All</option><option>Europe</option><option>North America</option><option>Asia</option></select></div>
+            <div class="control-group"><label>Max Price (€)</label><input id="maxPrice" type="range" min="0" max="200" value="200">
+                <div id="priceVal">€200</div>
+            </div>
+            <div class="control-group"><label>Chart</label><select id="chartType"><option value="scatter">NEPI vs Distance</option><option value="bar">Top NEPI Resorts</option><option value="map">Urban Proximity Map</option></select></div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid"></div>
+        <div id="chart"></div>
+        <div class="btn-row"><button class="btn-csv" onclick="exportCSV()">Export CSV</button><button class="btn-png" onclick="exportPNG()">Export PNG</button></div>
+        <div class="interpret"><strong>What this shows:</strong>
+            <p>NEPI highlights resorts with strong night-skiing potential due to proximity to cities and season/price dynamics.</p>
+        </div>
+    </div>
+
+    <script>
+        let fullData = [];
+        async function loadData() {
+            try {
+                const r = await fetch('kpi12_night_economy_potential.csv');
+                const t = await r.text();
+                fullData = d3.csvParse(t, d => ({
+                    resort: d.Resort,
+                    nepi: +d.NEPI_Score || 0,
+                    night: d.Night_Skiing,
+                    dist: +d.Distance_to_City_KM || 0,
+                    urban: +d.Urban_Proximity || 0,
+                    season: +d.Season_Length || 0,
+                    price: +d.Price || 0,
+                    continent: d.Continent || 'Europe',
+                    lat: +d.Latitude || 0,
+                    lon: +d.Longitude || 0
+                }));
+                updateVisualization();
+                updateStats();
+            } catch (e) {
+                console.error(e);
+                generateSample();
+            }
+        }
+
+        function generateSample() {
+            const conts = ['Europe', 'North America', 'Asia'];
+            for (let i = 0; i < 120; i++) {
+                fullData.push({
+                    resort: 'NightResort ' + (i + 1),
+                    nepi: Math.random() * 200,
+                    night: Math.random() > 0.6 ? 'Yes' : 'No',
+                    dist: Math.floor(Math.random() * 1200),
+                    urban: Math.random() * 5,
+                    season: Math.floor(Math.random() * 240),
+                    price: Math.floor(Math.random() * 120) + 20,
+                    continent: conts[i % 3],
+                    lat: 45 + Math.random() * 10,
+                    lon: 6 + Math.random() * 10
+                });
+            }
+            updateVisualization();
+            updateStats();
+        }
+
+        function filterData() {
+            const cont = document.getElementById('continent').value;
+            const maxP = +document.getElementById('maxPrice').value;
+            return fullData.filter(d => (cont === 'all' || d.continent === cont) && d.price <= maxP);
+        }
+
+        function updateVisualization() {
+            const t = document.getElementById('chartType').value;
+            const data = filterData();
+            if (t === 'scatter') drawScatter(data);
+            else if (t === 'bar') drawBar(data);
+            else drawMap(data);
+        }
+
+        function drawScatter(data) {
+            const trace = {
+                x: data.map(d => d.dist),
+                y: data.map(d => d.nepi),
+                mode: 'markers',
+                type: 'scatter',
+                text: data.map(d => d.resort + '<br>NEPI: ' + d.nepi.toFixed(2)),
+                marker: {
+                    size: 10,
+                    color: data.map(d => d.nepi),
+                    colorscale: 'Jet'
+                }
+            };
+            Plotly.newPlot('chart', [trace], {
+                title: 'NEPI vs Distance to City',
+                xaxis: {
+                    title: 'Distance (km)'
+                },
+                yaxis: {
+                    title: 'NEPI'
+                },
+                height: 520
+            }, {
+                responsive: true
+            });
+        }
+
+        function drawBar(data) {
+            const top = data.sort((a, b) => b.nepi - a.nepi).slice(0, 30);
+            Plotly.newPlot('chart', [{
+                x: top.map(d => d.resort),
+                y: top.map(d => d.nepi),
+                type: 'bar',
+                marker: {
+                    color: top.map(d => d.nepi),
+                    colorscale: 'Jet'
+                }
+            }], {
+                title: 'Top NEPI Resorts',
+                height: 520,
+                margin: {
+                    b: 150
+                }
+            }, {
+                responsive: true
+            });
+        }
+
+        function drawMap(data) {
+            const trace = {
+                type: 'scattergeo',
+                mode: 'markers',
+                lon: data.map(d => d.lon),
+                lat: data.map(d => d.lat),
+                text: data.map(d => d.resort + '<br>NEPI: ' + d.nepi),
+                marker: {
+                    size: data.map(d => Math.max(6, d.nepi / 5)),
+                    color: data.map(d => d.nepi),
+                    colorscale: 'Jet',
+                    showscale: true
+                }
+            };
+            Plotly.newPlot('chart', [trace], {
+                title: 'Urban Proximity Map',
+                geo: {
+                    scope: 'world',
+                    projection: {
+                        type: 'natural earth'
+                    }
+                },
+                height: 520
+            }, {
+                responsive: true
+            });
+        }
+
+        function updateStats() {
+            const d = filterData();
+            document.getElementById('statsGrid').innerHTML = `<div class="stat-card"><div class="stat-value">${d.length}</div><div class="stat-label">Resorts</div></div><div class="stat-card"><div class="stat-value">${(d3.mean(d,x=>x.nepi)||0).toFixed(1)}</div><div class="stat-label">Avg NEPI</div></div><div class="stat-card"><div class="stat-value">${(d3.max(d,x=>x.nepi)||0).toFixed(1)}</div><div class="stat-label">Top NEPI</div></div><div class="stat-card"><div class="stat-value">${d.filter(x=>x.night==='Yes').length}</div><div class="stat-label">Night Skiing Count</div></div>`;
+        }
+
+        function exportCSV() {
+            const d = filterData();
+            const csv = [
+                ['Resort', 'NEPI', 'Distance_km', 'UrbanProx', 'Night']
+            ].concat(d.map(x => [x.resort, x.nepi, x.dist, x.urban, x.night]));
+            const blob = new Blob([csv.map(r => r.join(',')).join('\n')], {
+                type: 'text/csv'
+            });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'nepi.csv';
+            a.click();
+        }
+
+        function exportPNG() {
+            Plotly.downloadImage('chart', {
+                format: 'png',
+                width: 1200,
+                height: 800,
+                filename: 'nepi'
+            });
+        }
+        document.getElementById('maxPrice').addEventListener('input', function() {
+            document.getElementById('priceVal').textContent = '€' + this.value;
+            updateVisualization();
+        });
+        document.getElementById('continent').addEventListener('change', updateVisualization);
+        document.getElementById('chartType').addEventListener('change', updateVisualization);
+        loadData();
+    </script>
+</body>
+
+</html>

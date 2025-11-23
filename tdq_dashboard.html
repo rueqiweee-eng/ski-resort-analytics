@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terrain Diversity Quotient (TDQ) - Interactive Dashboard</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            padding: 20px;
+            background: #fff8e1;
+            border-radius: 10px;
+        }
+        
+        .control-group {
+            flex: 1;
+            min-width: 200px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #34495e;
+        }
+        
+        select,
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        #chart {
+            margin: 30px 0;
+            min-height: 600px;
+        }
+        
+        .export-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        
+        button {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s;
+            color: white;
+        }
+        
+        .btn-csv {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+        }
+        
+        .btn-png {
+            background: linear-gradient(135deg, #30cfd0 0%, #330867 100%);
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .interpretation {
+            background: #fff8e1;
+            padding: 25px;
+            border-radius: 10px;
+            margin-top: 30px;
+            border-left: 5px solid #fa709a;
+        }
+        
+        .interpretation h3 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #fa709a;
+        }
+        
+        .stat-label {
+            color: #7f8c8d;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>⛰️ Terrain Diversity Quotient (TDQ)</h1>
+        <div class="subtitle">Measuring Balanced Terrain Distribution Across 499 Resorts — <em>This page is only for KPI2 (TDQ)</em></div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="continentFilter">Filter by Continent:</label>
+                <select id="continentFilter">
+                    <option value="all">All Continents</option>
+                    <option value="Europe">Europe</option>
+                    <option value="North America">North America</option>
+                    <option value="Asia">Asia</option>
+                    <option value="South America">South America</option>
+                    <option value="Oceania">Oceania</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="minSlopes">Min Total Slopes:</label>
+                <input type="range" id="minSlopes" min="0" max="400" value="0" step="10">
+                <span id="slopesValue">0</span>
+            </div>
+
+            <div class="control-group">
+                <label for="verticalRange">Min Vertical Drop (m):</label>
+                <input type="range" id="verticalRange" min="0" max="3000" value="0" step="100">
+                <span id="verticalValue">0m</span>
+            </div>
+
+            <div class="control-group">
+                <label for="chartType">Visualization Type:</label>
+                <select id="chartType">
+                    <option value="scatter">Entropy vs Infrastructure</option>
+                    <option value="bar">Top 30 TDQ Scores</option>
+                    <option value="radar">Multi-Dimensional View</option>
+                    <option value="treemap">Hierarchical Treemap</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <div id="chart"></div>
+
+        <div class="export-buttons">
+            <button class="btn-csv" onclick="exportCSV()">📊 Export Data (CSV)</button>
+            <button class="btn-png" onclick="exportPNG()">🖼️ Export Chart (PNG)</button>
+        </div>
+
+        <div class="interpretation">
+            <h3>📊 Understanding the Terrain Diversity Quotient</h3>
+            <p><strong>What it measures:</strong> TDQ uses Shannon entropy to measure how balanced a resort's terrain is across beginner, intermediate, and difficult slopes, combined with how well they utilize their vertical drop and infrastructure.</p>
+
+            <p><strong>Formula:</strong> TDQ = Shannon Entropy × Vertical Range Utilization × Infrastructure Intensity × 100</p>
+
+            <p><strong>Key Components:</strong></p>
+            <ul>
+                <li><strong>Shannon Entropy:</strong> Maximum = 1.585 (perfectly balanced: 33.3% each difficulty). Lower values indicate specialization.</li>
+                <li><strong>Vertical Utilization:</strong> How much of the available elevation is actually used for skiing</li>
+                <li><strong>Infrastructure Intensity:</strong> Lifts per slope ratio - efficient terrain access</li>
+            </ul>
+
+            <p><strong>What High TDQ Means:</strong></p>
+            <ul>
+                <li>Balanced terrain appeals to mixed-ability groups (families, friend groups)</li>
+                <li>Better customer satisfaction and repeat visits</li>
+                <li>Efficient use of mountain resources</li>
+                <li>Less congestion on specific difficulty levels</li>
+            </ul>
+
+            <p><strong>What Low TDQ Reveals:</strong> Specialized resorts (e.g., expert-only or beginner-only) or poor terrain utilization. Not necessarily bad - some resorts intentionally target specific markets.</p>
+        </div>
+    </div>
+
+    <script>
+        let fullData = [];
+
+        async function loadData() {
+            try {
+                // This page is ONLY for KPI2: TDQ. It loads the TDQ CSV from the outputs folder.
+                const response = await fetch('kpi2_tdq.csv');
+                const text = await response.text();
+                fullData = d3.csvParse(text, d => ({
+                    resort: d.Resort,
+                    tdq: +d.TDQ_Score,
+                    entropy: +d.Shannon_Entropy,
+                    verticalUtil: +d.Vertical_Utilization,
+                    infraIntensity: +d.Infrastructure_Intensity,
+                    continent: d.Continent || 'Europe',
+                    totalSlopes: +d['Total slopes'] || +d.Total_Slopes || 50,
+                    verticalDrop: +d['Vertical_Drop'] || +d.Vertical_Drop || 1000
+                }));
+                updateVisualization();
+                updateStats();
+            } catch (error) {
+                console.error('Failed to load TDQ CSV:', error);
+                generateSampleData();
+            }
+        }
+
+        function generateSampleData() {
+            const continents = ['Europe', 'North America', 'Asia', 'South America', 'Oceania'];
+            const resortNames = ['Mountain Paradise', 'Snow Peak', 'Alpine Heights', 'Crystal Valley', 'Glacier Ridge'];
+
+            for (let i = 0; i < 100; i++) {
+                fullData.push({
+                    resort: `${resortNames[i % 5]} ${i + 1}`,
+                    tdq: Math.random() * 200 + 10,
+                    entropy: Math.random() * 1.585,
+                    verticalUtil: Math.random(),
+                    infraIntensity: Math.random() * 0.5,
+                    continent: continents[Math.floor(Math.random() * continents.length)],
+                    totalSlopes: Math.floor(Math.random() * 300) + 20,
+                    verticalDrop: Math.floor(Math.random() * 2000) + 500
+                });
+            }
+            updateVisualization();
+            updateStats();
+        }
+
+        function filterData() {
+            const continent = document.getElementById('continentFilter').value;
+            const minSlopes = parseInt(document.getElementById('minSlopes').value);
+            const minVertical = parseInt(document.getElementById('verticalRange').value);
+
+            return fullData.filter(d => {
+                if (continent !== 'all' && d.continent !== continent) return false;
+                if (d.totalSlopes < minSlopes) return false;
+                if (d.verticalDrop < minVertical) return false;
+                return true;
+            });
+        }
+
+        function updateVisualization() {
+            const chartType = document.getElementById('chartType').value;
+            const data = filterData();
+
+            switch (chartType) {
+                case 'scatter':
+                    drawScatterPlot(data);
+                    break;
+                case 'bar':
+                    drawBarChart(data);
+                    break;
+                case 'radar':
+                    drawRadarChart(data);
+                    break;
+                case 'treemap':
+                    drawTreemap(data);
+                    break;
+            }
+        }
+
+        function drawScatterPlot(data) {
+            const trace = {
+                x: data.map(d => d.entropy),
+                y: data.map(d => d.infraIntensity),
+                mode: 'markers',
+                type: 'scatter',
+                text: data.map(d => `${d.resort}<br>TDQ: ${d.tdq.toFixed(2)}<br>Entropy: ${d.entropy.toFixed(3)}<br>Infrastructure: ${d.infraIntensity.toFixed(3)}`),
+                marker: {
+                    size: data.map(d => Math.min(30, d.tdq / 5)),
+                    color: data.map(d => d.tdq),
+                    colorscale: 'Viridis',
+                    showscale: true,
+                    colorbar: {
+                        title: 'TDQ Score'
+                    }
+                }
+            };
+
+            const layout = {
+                title: 'Shannon Entropy vs Infrastructure Intensity',
+                xaxis: {
+                    title: 'Shannon Entropy (Terrain Balance)'
+                },
+                yaxis: {
+                    title: 'Infrastructure Intensity'
+                },
+                hovermode: 'closest',
+                height: 600
+            };
+
+            Plotly.newPlot('chart', [trace], layout, {
+                responsive: true
+            });
+        }
+
+        function drawBarChart(data) {
+            const sorted = data.sort((a, b) => b.tdq - a.tdq).slice(0, 30);
+
+            const trace = {
+                x: sorted.map(d => d.resort),
+                y: sorted.map(d => d.tdq),
+                type: 'bar',
+                marker: {
+                    color: sorted.map(d => d.tdq),
+                    colorscale: 'Viridis'
+                },
+                text: sorted.map(d => d.tdq.toFixed(1)),
+                textposition: 'auto'
+            };
+
+            const layout = {
+                title: 'Top 30 Resorts by Terrain Diversity Quotient',
+                xaxis: {
+                    title: 'Resort',
+                    tickangle: -45
+                },
+                yaxis: {
+                    title: 'TDQ Score'
+                },
+                height: 600,
+                margin: {
+                    b: 150
+                }
+            };
+
+            Plotly.newPlot('chart', [trace], layout, {
+                responsive: true
+            });
+        }
+
+        function drawRadarChart(data) {
+            const top10 = data.sort((a, b) => b.tdq - a.tdq).slice(0, 10);
+
+            const traces = top10.map(d => ({
+                type: 'scatterpolar',
+                r: [
+                    d.entropy / 1.585 * 100,
+                    d.verticalUtil * 100,
+                    d.infraIntensity * 200,
+                    d.tdq / 2
+                ],
+                theta: ['Entropy', 'Vertical Util', 'Infrastructure', 'Overall TDQ'],
+                fill: 'toself',
+                name: d.resort
+            }));
+
+            const layout = {
+                title: 'Multi-Dimensional View: Top 10 Resorts',
+                polar: {
+                    radialaxis: {
+                        visible: true,
+                        range: [0, 100]
+                    }
+                },
+                height: 700
+            };
+
+            Plotly.newPlot('chart', traces, layout, {
+                responsive: true
+            });
+        }
+
+        function drawTreemap(data) {
+            const continentGroups = d3.group(data, d => d.continent);
+
+            const labels = [];
+            const parents = [];
+            const values = [];
+            const colors = [];
+
+            labels.push('All Resorts');
+            parents.push('');
+            values.push(0);
+            colors.push(0);
+
+            continentGroups.forEach((resorts, continent) => {
+                labels.push(continent);
+                parents.push('All Resorts');
+                values.push(0);
+                colors.push(0);
+
+                resorts.forEach(r => {
+                    labels.push(r.resort);
+                    parents.push(continent);
+                    values.push(r.tdq);
+                    colors.push(r.tdq);
+                });
+            });
+
+            const trace = {
+                type: 'treemap',
+                labels: labels,
+                parents: parents,
+                values: values,
+                marker: {
+                    colors: colors,
+                    colorscale: 'Viridis',
+                    showscale: true
+                },
+                textposition: 'middle center'
+            };
+
+            const layout = {
+                title: 'Terrain Diversity Hierarchical View',
+                height: 700
+            };
+
+            Plotly.newPlot('chart', [trace], layout, {
+                responsive: true
+            });
+        }
+
+        function updateStats() {
+            const data = filterData();
+            const avgTDQ = d3.mean(data, d => d.tdq) || 0;
+            const maxTDQ = d3.max(data, d => d.tdq) || 0;
+            const avgEntropy = d3.mean(data, d => d.entropy) || 0;
+            const balanced = data.filter(d => d.entropy > 1.4).length || 0;
+
+            const statsHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${data.length}</div>
+                    <div class="stat-label">Resorts Analyzed</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${avgTDQ.toFixed(1)}</div>
+                    <div class="stat-label">Average TDQ</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${avgEntropy.toFixed(3)}</div>
+                    <div class="stat-label">Avg Shannon Entropy</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${balanced}</div>
+                    <div class="stat-label">Well-Balanced Resorts</div>
+                </div>
+            `;
+
+            document.getElementById('statsGrid').innerHTML = statsHTML;
+        }
+
+        function exportCSV() {
+            const data = filterData();
+            const csv = [
+                ['Resort', 'TDQ Score', 'Shannon Entropy', 'Vertical Utilization', 'Infrastructure Intensity', 'Continent'],
+                ...data.map(d => [d.resort, d.tdq, d.entropy, d.verticalUtil, d.infraIntensity, d.continent])
+            ].map(row => row.join(',')).join('\n');
+
+            const blob = new Blob([csv], {
+                type: 'text/csv'
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'terrain_diversity_quotient.csv';
+            a.click();
+        }
+
+        function exportPNG() {
+            Plotly.downloadImage('chart', {
+                format: 'png',
+                width: 1200,
+                height: 800,
+                filename: 'terrain_diversity_quotient'
+            });
+        }
+
+        document.getElementById('continentFilter').addEventListener('change', updateVisualization);
+        document.getElementById('minSlopes').addEventListener('input', function() {
+            document.getElementById('slopesValue').textContent = this.value;
+            updateVisualization();
+        });
+        document.getElementById('verticalRange').addEventListener('input', function() {
+            document.getElementById('verticalValue').textContent = this.value + 'm';
+            updateVisualization();
+        });
+        document.getElementById('chartType').addEventListener('change', updateVisualization);
+
+        loadData();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seasonal Stability Coefficient (SSC) - Interactive Dashboard</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            padding: 20px;
+            background: #e8f5f7;
+            border-radius: 10px;
+        }
+        
+        .control-group {
+            flex: 1;
+            min-width: 200px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #34495e;
+        }
+        
+        select,
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        #chart {
+            margin: 30px 0;
+            min-height: 600px;
+        }
+        
+        .export-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        
+        button {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s;
+            color: white;
+        }
+        
+        .btn-csv {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            color: #2c3e50;
+        }
+        
+        .btn-png {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            color: #2c3e50;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .interpretation {
+            background: #e8f5f7;
+            padding: 25px;
+            border-radius: 10px;
+            margin-top: 30px;
+            border-left: 5px solid #a8edea;
+        }
+        
+        .interpretation h3 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #4facfe;
+        }
+        
+        .stat-label {
+            color: #7f8c8d;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>📅 Seasonal Stability Coefficient (SSC)</h1>
+        <div class="subtitle">Predicting Revenue Reliability Through Snow & Season Patterns — <em>This page is only for KPI5 (SSC)</em></div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="continentFilter">Filter by Continent:</label>
+                <select id="continentFilter">
+                    <option value="all">All Continents</option>
+                    <option value="Europe">Europe</option>
+                    <option value="North America">North America</option>
+                    <option value="Asia">Asia</option>
+                    <option value="South America">South America</option>
+                    <option value="Oceania">Oceania</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="minSeasonLength">Min Season Length (days):</label>
+                <input type="range" id="minSeasonLength" min="0" max="365" value="0" step="15">
+                <span id="seasonValue">0 days</span>
+            </div>
+
+            <div class="control-group">
+                <label for="maxVariability">Max Snow Variability:</label>
+                <input type="range" id="maxVariability" min="0" max="1" value="1" step="0.1">
+                <span id="variabilityValue">1.0</span>
+            </div>
+
+            <div class="control-group">
+                <label for="chartType">Visualization Type:</label>
+                <select id="chartType">
+                    <option value="scatter">SSC vs Season Length</option>
+                    <option value="bar">Top 30 SSC Scores</option>
+                    <option value="heatmap">Stability Heatmap</option>
+                    <option value="violin">Distribution by Continent</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <div id="chart"></div>
+
+        <div class="export-buttons">
+            <button class="btn-csv" onclick="exportCSV()">📊 Export Data (CSV)</button>
+            <button class="btn-png" onclick="exportPNG()">🖼️ Export Chart (PNG)</button>
+        </div>
+
+        <div class="interpretation">
+            <h3>📊 Understanding the Seasonal Stability Coefficient</h3>
+            <p><strong>What it measures:</strong> SSC predicts revenue predictability by combining season length with snow reliability and temperature stability. Higher scores mean more bankable business models.</p>
+
+            <p><strong>Formula:</strong> SSC = Season Length (days) / (Snow Coverage Variability × Temperature Volatility)</p>
+
+            <p><strong>Key Insights:</strong></p>
+            <ul>
+                <li><strong>High SSC (>5):</strong> Very stable - can confidently sell season passes and predict cash flow</li>
+                <li><strong>Medium SSC (2-5):</strong> Moderate risk - should maintain cash reserves for poor snow years</li>
+                <li><strong>Low SSC (<2):</strong> High uncertainty - difficult to forecast revenue, heavy insurance needs</li>
+            </ul>
+
+            <p><strong>Snow Variability Component:</strong> Calculated from 12 months of actual snow coverage data (2022). Lower variability = more consistent conditions throughout the season.</p>
+
+            <p><strong>Temperature Volatility:</strong> Estimated from latitude and continent. Lower latitudes have higher volatility (marginal snow zones), higher latitudes more stable.</p>
+
+            <p><strong>Business Implications:</strong></p>
+            <ul>
+                <li>Resorts with low SSC struggle with season pass pricing strategies</li>
+                <li>High SSC resorts can offer early-bird discounts with confidence</li>
+                <li>Affects lending terms and property values</li>
+                <li>Critical metric for resort acquisitions and valuations</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let fullData = [];
+
+        async function loadData() {
+            try {
+                const response = await fetch('kpi5_seasonal_stability_coefficient.csv');
+                const text = await response.text();
+                fullData = d3.csvParse(text, d => ({
+                    resort: d.Resort,
+                    ssc: +d.SSC_Score,
+                    seasonLength: +d.Season_Length_Days,
+                    snowVariability: +d.Snow_Variability,
+                    tempVolatility: +d.Temperature_Volatility,
+                    continent: d.Continent || 'Europe'
+                }));
+                updateVisualization();
+                updateStats();
+            } catch (error) {
+                console.error('Failed to load SSC CSV:', error);
+                generateSampleData();
+            }
+        }
+
+        function generateSampleData() {
+            const continents = ['Europe', 'North America', 'Asia', 'South America', 'Oceania'];
+            const resortNames = ['Snowfall Resort', 'Winter Peak', 'Alpine Dream', 'Frost Valley', 'Crystal Mountain'];
+
+            for (let i = 0; i < 100; i++) {
+                const seasonLength = Math.floor(Math.random() * 200) + 90;
+                const snowVar = Math.random() * 0.8 + 0.1;
+                const tempVol = Math.random() * 1.2 + 0.3;
+
+                fullData.push({
+                    resort: `${resortNames[i % 5]} ${i + 1}`,
+                    ssc: seasonLength / (snowVar * tempVol * 100),
+                    seasonLength: seasonLength,
+                    snowVariability: snowVar,
+                    tempVolatility: tempVol,
+                    continent: continents[Math.floor(Math.random() * continents.length)]
+                });
+            }
+            updateVisualization();
+            updateStats();
+        }
+
+        function filterData() {
+            const continent = document.getElementById('continentFilter').value;
+            const minSeason = parseInt(document.getElementById('minSeasonLength').value);
+            const maxVar = parseFloat(document.getElementById('maxVariability').value);
+
+            return fullData.filter(d => {
+                if (continent !== 'all' && d.continent !== continent) return false;
+                if (d.seasonLength < minSeason) return false;
+                if (d.snowVariability > maxVar) return false;
+                return true;
+            });
+        }
+
+        function updateVisualization() {
+            const chartType = document.getElementById('chartType').value;
+            const data = filterData();
+
+            switch (chartType) {
+                case 'scatter':
+                    drawScatterPlot(data);
+                    break;
+                case 'bar':
+                    drawBarChart(data);
+                    break;
+                case 'heatmap':
+                    drawHeatmap(data);
+                    break;
+                case 'violin':
+                    drawViolinPlot(data);
+                    break;
+            }
+        }
+
+        function drawScatterPlot(data) {
+            const continents = [...new Set(data.map(d => d.continent))];
+            const traces = continents.map(cont => {
+                const filtered = data.filter(d => d.continent === cont);
+                return {
+                    x: filtered.map(d => d.seasonLength),
+                    y: filtered.map(d => d.ssc),
+                    mode: 'markers',
+                    type: 'scatter',
+                    name: cont,
+                    text: filtered.map(d => `${d.resort}<br>SSC: ${d.ssc.toFixed(2)}<br>Season: ${d.seasonLength} days<br>Snow Var: ${d.snowVariability.toFixed(3)}`),
+                    marker: {
+                        size: 10,
+                        opacity: 0.7
+                    }
+                };
+            });
+
+            const layout = {
+                title: 'Seasonal Stability vs Season Length',
+                xaxis: {
+                    title: 'Season Length (days)'
+                },
+                yaxis: {
+                    title: 'Seasonal Stability Coefficient'
+                },
+                hovermode: 'closest',
+                height: 600
+            };
+
+            Plotly.newPlot('chart', traces, layout, {
+                responsive: true
+            });
+        }
+
+        function drawBarChart(data) {
+            const sorted = data.sort((a, b) => b.ssc - a.ssc).slice(0, 30);
+
+            const trace = {
+                x: sorted.map(d => d.resort),
+                y: sorted.map(d => d.ssc),
+                type: 'bar',
+                marker: {
+                    color: sorted.map(d => d.ssc),
+                    colorscale: 'Blues'
+                },
+                text: sorted.map(d => d.ssc.toFixed(2)),
+                textposition: 'auto'
+            };
+
+            const layout = {
+                title: 'Top 30 Resorts by Seasonal Stability',
+                xaxis: {
+                    title: 'Resort',
+                    tickangle: -45
+                },
+                yaxis: {
+                    title: 'SSC Score'
+                },
+                height: 600,
+                margin: {
+                    b: 150
+                }
+            };
+
+            Plotly.newPlot('chart', [trace], layout, {
+                responsive: true
+            });
+        }
+
+        function drawHeatmap(data) {
+            // Create bins for season length and snow variability
+            const seasonBins = [0, 90, 120, 150, 180, 240, 365];
+            const varBins = [0, 0.2, 0.4, 0.6, 0.8, 1.0];
+
+            const matrix = Array(seasonBins.length - 1).fill(0).map(() =>
+                Array(varBins.length - 1).fill(0)
+            );
+            const counts = Array(seasonBins.length - 1).fill(0).map(() =>
+                Array(varBins.length - 1).fill(0)
+            );
+
+            data.forEach(d => {
+                const seasonIdx = seasonBins.findIndex((b, i) =>
+                    i < seasonBins.length - 1 && d.seasonLength >= b && d.seasonLength < seasonBins[i + 1]
+                );
+                const varIdx = varBins.findIndex((b, i) =>
+                    i < varBins.length - 1 && d.snowVariability >= b && d.snowVariability < varBins[i + 1]
+                );
+
+                if (seasonIdx >= 0 && varIdx >= 0) {
+                    matrix[seasonIdx][varIdx] += d.ssc;
+                    counts[seasonIdx][varIdx]++;
+                }
+            });
+
+            // Calculate averages
+            for (let i = 0; i < matrix.length; i++) {
+                for (let j = 0; j < matrix[i].length; j++) {
+                    if (counts[i][j] > 0) {
+                        matrix[i][j] /= counts[i][j];
+                    }
+                }
+            }
+
+            const trace = {
+                z: matrix,
+                x: varBins.slice(0, -1).map((v, i) => `${v}-${varBins[i + 1]}`),
+                y: seasonBins.slice(0, -1).map((s, i) => `${s}-${seasonBins[i + 1]} days`),
+                type: 'heatmap',
+                colorscale: 'Blues',
+                colorbar: {
+                    title: 'Avg SSC'
+                }
+            };
+
+            const layout = {
+                title: 'Stability Heatmap: Season Length vs Snow Variability',
+                xaxis: {
+                    title: 'Snow Variability'
+                },
+                yaxis: {
+                    title: 'Season Length'
+                },
+                height: 600
+            };
+
+            Plotly.newPlot('chart', [trace], layout, {
+                responsive: true
+            });
+        }
+
+        function drawViolinPlot(data) {
+            const continents = [...new Set(data.map(d => d.continent))];
+            const traces = continents.map(cont => {
+                const filtered = data.filter(d => d.continent === cont);
+                return {
+                    y: filtered.map(d => d.ssc),
+                    type: 'violin',
+                    name: cont,
+                    box: {
+                        visible: true
+                    },
+                    meanline: {
+                        visible: true
+                    }
+                };
+            });
+
+            const layout = {
+                title: 'SSC Distribution by Continent',
+                yaxis: {
+                    title: 'Seasonal Stability Coefficient'
+                },
+                height: 600
+            };
+
+            Plotly.newPlot('chart', traces, layout, {
+                responsive: true
+            });
+        }
+
+        function updateStats() {
+            const data = filterData();
+            const avgSSC = d3.mean(data, d => d.ssc);
+            const maxSSC = d3.max(data, d => d.ssc);
+            const avgSeason = d3.mean(data, d => d.seasonLength);
+            const stable = data.filter(d => d.ssc > 5).length;
+
+            const statsHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${data.length}</div>
+                    <div class="stat-label">Resorts Analyzed</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${avgSSC.toFixed(2)}</div>
+                    <div class="stat-label">Average SSC</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${avgSeason.toFixed(0)}</div>
+                    <div class="stat-label">Avg Season (days)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" style="color: #27ae60;">${stable}</div>
+                    <div class="stat-label">Highly Stable (SSC>5)</div>
+                </div>
+            `;
+
+            document.getElementById('statsGrid').innerHTML = statsHTML;
+        }
+
+        function exportCSV() {
+            const data = filterData();
+            const csv = [
+                ['Resort', 'SSC Score', 'Season Length', 'Snow Variability', 'Temp Volatility', 'Continent'],
+                ...data.map(d => [d.resort, d.ssc, d.seasonLength, d.snowVariability, d.tempVolatility, d.continent])
+            ].map(row => row.join(',')).join('\n');
+
+            const blob = new Blob([csv], {
+                type: 'text/csv'
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'seasonal_stability_coefficient.csv';
+            a.click();
+        }
+
+        function exportPNG() {
+            Plotly.downloadImage('chart', {
+                format: 'png',
+                width: 1200,
+                height: 800,
+                filename: 'seasonal_stability_coefficient'
+            });
+        }
+
+        document.getElementById('continentFilter').addEventListener('change', updateVisualization);
+        document.getElementById('minSeasonLength').addEventListener('input', function() {
+            document.getElementById('seasonValue').textContent = this.value + ' days';
+            updateVisualization();
+        });
+        document.getElementById('maxVariability').addEventListener('input', function() {
+            document.getElementById('variabilityValue').textContent = this.value;
+            updateVisualization();
+        });
+        document.getElementById('chartType').addEventListener('change', updateVisualization);
+
+        loadData();
+    </script>
+</body>
+
+</html>

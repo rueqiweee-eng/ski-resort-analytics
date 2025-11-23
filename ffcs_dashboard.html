@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Family Friendliness Composite Score (FFCS) - Dashboard</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #d4f7dc 0%, #fff7e6 100%);
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2b6b3a;
+            margin-bottom: 6px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #566b5a;
+            margin-bottom: 20px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            background: #f6fff2;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+        }
+        
+        .control-group {
+            flex: 1;
+            min-width: 180px;
+        }
+        
+        label {
+            font-weight: 600;
+            color: #2b6b3a;
+            display: block;
+            margin-bottom: 6px;
+        }
+        
+        select,
+        input {
+            width: 100%;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #e0e7e0;
+        }
+        
+        #chart {
+            min-height: 520px;
+            margin-top: 18px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-top: 14px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 14px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+        }
+        
+        .stat-value {
+            font-size: 1.6em;
+            font-weight: 700;
+            color: #2b6b3a;
+        }
+        
+        .stat-label {
+            color: #6b7a6b;
+            margin-top: 6px;
+        }
+        
+        .btn-row {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 16px;
+        }
+        
+        button {
+            padding: 10px 18px;
+            border-radius: 20px;
+            border: none;
+            cursor: pointer;
+            font-weight: 700;
+            color: white;
+        }
+        
+        .btn-csv {
+            background: linear-gradient(90deg, #7bd389, #46b05a);
+        }
+        
+        .btn-png {
+            background: linear-gradient(90deg, #ffaf3b, #ff6b6b);
+            color: #222;
+        }
+        
+        .interpret {
+            background: #f0fff0;
+            padding: 16px;
+            border-radius: 8px;
+            margin-top: 18px;
+            border-left: 4px solid #46b05a;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>👨‍👩‍👧 Family Friendliness Composite Score (FFCS)</h1>
+        <div class="subtitle">Quantified family appeal for 499 resorts — <em>Only KPI8</em></div>
+        <div class="controls">
+            <div class="control-group">
+                <label for="continent">Continent</label>
+                <select id="continent"><option value="all">All</option><option>Europe</option><option>North America</option><option>Asia</option><option>South America</option><option>Oceania</option></select>
+            </div>
+            <div class="control-group">
+                <label for="minBeginner">Min Beginner %</label>
+                <input id="minBeginner" type="range" min="0" max="100" value="0" />
+                <div id="beginnerVal">0%</div>
+            </div>
+            <div class="control-group">
+                <label for="chartType">Chart</label>
+                <select id="chartType"><option value="bar">Top Resorts by FFCS</option><option value="scatter">FFCS vs Beginner%</option><option value="radar">Family Profile (radar)</option></select>
+            </div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid"></div>
+        <div id="chart"></div>
+        <div class="btn-row">
+            <button class="btn-csv" onclick="exportCSV()">Export CSV</button>
+            <button class="btn-png" onclick="exportPNG()">Export PNG</button>
+        </div>
+
+        <div class="interpret">
+            <strong>What this shows:</strong>
+            <p>FFCS synthesizes child-friendly flag, beginner slope share, infrastructure safety, and difficulty bias. Higher = truly family-friendly.</p>
+        </div>
+    </div>
+
+    <script>
+        let fullData = [];
+
+        async function loadData() {
+            try {
+                const res = await fetch('kpi8_family_friendliness_score.csv');
+                const txt = await res.text();
+                fullData = d3.csvParse(txt, d => ({
+                    resort: d.Resort,
+                    ffcs: +d.FFCS_Score,
+                    child: +d.Child_Friendly || 0,
+                    beginner: +d.Beginner_Percentage || +d.Beginner_Pct || 0,
+                    safety: +d.Safety_Factor || 0,
+                    difficultyBias: +d.Difficulty_Bias || 0,
+                    continent: d.Continent || 'Europe',
+                    price: +d.Price || 50
+                }));
+                updateVisualization();
+                updateStats();
+            } catch (e) {
+                console.error('load failed', e);
+                generateSample();
+            }
+        }
+
+        function generateSample() {
+            const continents = ['Europe', 'North America', 'Asia', 'South America', 'Oceania'];
+            for (let i = 0; i < 120; i++) {
+                fullData.push({
+                    resort: `FamilyResort ${i+1}`,
+                    ffcs: Math.random() * 120,
+                    child: Math.round(Math.random()),
+                    beginner: Math.random() * 70,
+                    safety: Math.random() * 100,
+                    difficultyBias: Math.random() * 30,
+                    continent: continents[i % 5],
+                    price: Math.floor(Math.random() * 80) + 20
+                });
+            }
+            updateVisualization();
+            updateStats();
+        }
+
+        function filterData() {
+            const cont = document.getElementById('continent').value;
+            const minB = parseFloat(document.getElementById('minBeginner').value);
+            return fullData.filter(d => (cont === 'all' || d.continent === cont) && d.beginner >= minB);
+        }
+
+        function updateVisualization() {
+            const type = document.getElementById('chartType').value;
+            const data = filterData();
+            if (type === 'bar') drawBar(data);
+            else if (type === 'scatter') drawScatter(data);
+            else drawRadar(data);
+        }
+
+        function drawBar(data) {
+            const sorted = data.sort((a, b) => b.ffcs - a.ffcs).slice(0, 30);
+            const trace = {
+                x: sorted.map(d => d.resort),
+                y: sorted.map(d => d.ffcs),
+                type: 'bar',
+                marker: {
+                    color: sorted.map(d => d.ffcs),
+                    colorscale: 'Greens'
+                }
+            };
+            const layout = {
+                title: 'Top 30 Resorts by FFCS',
+                height: 520,
+                margin: {
+                    b: 150
+                }
+            };
+            Plotly.newPlot('chart', [trace], layout, {
+                responsive: true
+            });
+        }
+
+        function drawScatter(data) {
+            const trace = {
+                x: data.map(d => d.beginner),
+                y: data.map(d => d.ffcs),
+                mode: 'markers',
+                type: 'scatter',
+                text: data.map(d => d.resort),
+                marker: {
+                    size: 10,
+                    color: data.map(d => d.ffcs),
+                    colorscale: 'Greens'
+                }
+            };
+            const layout = {
+                title: 'FFCS vs Beginner %',
+                xaxis: {
+                    title: 'Beginner %'
+                },
+                yaxis: {
+                    title: 'FFCS'
+                },
+                height: 520
+            };
+            Plotly.newPlot('chart', [trace], layout, {
+                responsive: true
+            });
+        }
+
+        function drawRadar(data) {
+            const top = data.sort((a, b) => b.ffcs - a.ffcs).slice(0, 6);
+            const traces = top.map(d => ({
+                type: 'scatterpolar',
+                r: [d.beginner, d.safety, d.ffcs],
+                theta: ['Beginner%', 'Safety', 'FFCS'],
+                fill: 'toself',
+                name: d.resort
+            }));
+            const layout = {
+                title: 'Family Profiles - Top Resorts',
+                polar: {
+                    radialaxis: {
+                        visible: true
+                    }
+                },
+                height: 520
+            };
+            Plotly.newPlot('chart', traces, layout, {
+                responsive: true
+            });
+        }
+
+        function updateStats() {
+            const d = filterData();
+            const avg = d3.mean(d, x => x.ffcs) || 0;
+            const max = d3.max(d, x => x.ffcs) || 0;
+            document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card"><div class="stat-value">${d.length}</div><div class="stat-label">Resorts</div></div>
+    <div class="stat-card"><div class="stat-value">${avg.toFixed(1)}</div><div class="stat-label">Avg FFCS</div></div>
+    <div class="stat-card"><div class="stat-value">${max.toFixed(1)}</div><div class="stat-label">Top FFCS</div></div>
+    <div class="stat-card"><div class="stat-value">${d.filter(x=>x.child===1).length}</div><div class="stat-label">Child-friendly Count</div></div>`;
+        }
+
+        function exportCSV() {
+            const d = filterData();
+            const csv = [
+                ['Resort', 'FFCS', 'Beginner%', 'Safety', 'Child']
+            ].concat(d.map(x => [x.resort, x.ffcs, x.beginner, x.safety, x.child]));
+            const blob = new Blob([csv.map(r => r.join(',')).join('\n')], {
+                type: 'text/csv'
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'ffcs.csv';
+            a.click();
+        }
+
+        function exportPNG() {
+            Plotly.downloadImage('chart', {
+                format: 'png',
+                width: 1200,
+                height: 800,
+                filename: 'ffcs'
+            });
+        }
+
+        document.getElementById('minBeginner').addEventListener('input', function() {
+            document.getElementById('beginnerVal').textContent = this.value + '%';
+            updateVisualization();
+        });
+        document.getElementById('continent').addEventListener('change', updateVisualization);
+        document.getElementById('chartType').addEventListener('change', updateVisualization);
+
+        loadData();
+    </script>
+</body>
+
+</html>
